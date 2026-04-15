@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>CycleGAN Image Converter</title>
+    <style>
+        body {
+            background: linear-gradient(to right, #e0f7fa, #e1bee7);
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        h1, h2, h3, h4 {
+            text-align: center;
+            color: #2e3d49;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 10px;
+        }
+
+        .info {
+            background: #fff3e0;
+            padding: 15px 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        form {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            max-width: 800px;
+            width: 100%;
+        }
+
+        label, select, input, button {
+            font-size: 1.1em;
+            width: 100%;
+            margin: 10px 0;
+        }
+
+        select, input[type="file"] {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+        }
+
+        button {
+            background-color: #00796b;
+            color: white;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background-color: #004d40;
+        }
+
+        video, img {
+            max-width: 100%;
+            border-radius: 10px;
+        }
+
+        .preview-section {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .image-box {
+            background-color: #ffffffee;
+            border-radius: 12px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+            padding: 15px;
+            width: 300px;
+            text-align: center;
+        }
+
+        .image-box h4 {
+            color: #00695c;
+            margin-bottom: 10px;
+        }
+
+        .instructions {
+            background-color: #ede7f6;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="info">
+            <h2>CycleGAN Image Converter</h2>
+            <p><strong>Name:</strong> M Zain ul Abideen | <strong>Roll Number:</strong> 20i-0821 | <strong>Section:</strong> GenAi B</p>
+        </div>
+
+        <form id="uploadForm" enctype="multipart/form-data" action="/convert" method="POST">
+            <div class="instructions">
+                <h3>Instructions</h3>
+                <p>1. Select conversion type and upload an image or capture a live photo.</p>
+                <p>2. Click "Upload" or "Convert Captured Image" to view the results side-by-side.</p>
+            </div>
+
+            <label for="conversion_type">Choose Conversion Type:</label>
+            <select id="conversion_type" name="conversion_type">
+                <option value="face_to_sketch">Face to Sketch</option>
+                <option value="sketch_to_face">Sketch to Face</option>
+            </select>
+
+            <input type="file" id="imageInput" name="image" accept="image/*" onchange="previewUpload(event)" />
+            <button type="submit">Upload Image</button>
+
+            <h3>Use Your Camera:</h3>
+            <video id="camera" width="640" height="480" autoplay></video><br>
+            <button type="button" onclick="capturePhoto()">Capture Photo</button>
+            <canvas id="canvas" style="display:none;"></canvas>
+            <img id="capturedImage" alt="Captured Image" style="display:none"/><br>
+            <button type="button" onclick="uploadCapturedPhoto()">Convert Captured Image</button>
+
+            <div class="preview-section">
+                <div class="image-box">
+                    <h4>Original Image</h4>
+                    <img id="originalPreview" src="#" alt="No image uploaded yet">
+                </div>
+                <div class="image-box">
+                    <h4>Converted Image</h4>
+                    <img id="convertedPreview" src="#" alt="Converted image will appear here">
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        const video = document.getElementById('camera');
+        const canvas = document.getElementById('canvas');
+        const capturedImage = document.getElementById('capturedImage');
+
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => {
+                video.srcObject = stream;
+            });
+
+        function previewUpload(event) {
+            const input = event.target;
+            const reader = new FileReader();
+            reader.onload = function () {
+                document.getElementById('originalPreview').src = reader.result;
+            };
+            if (input.files[0]) {
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function capturePhoto() {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const context = canvas.getContext('2d');
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imageDataURL = canvas.toDataURL('image/jpeg');
+            capturedImage.src = imageDataURL;
+            capturedImage.style.display = 'block';
+            document.getElementById('originalPreview').src = imageDataURL;
+        }
+
+        function uploadCapturedPhoto() {
+            const dataURL = canvas.toDataURL('image/jpeg');
+            const blob = dataURItoBlob(dataURL);
+            const formData = new FormData();
+            formData.append('image', blob, 'captured_image.jpg');
+            formData.append('conversion_type', document.getElementById('conversion_type').value);
+
+            fetch('/convert', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.blob())
+            .then(blob => {
+                const imageURL = URL.createObjectURL(blob);
+                document.getElementById('convertedPreview').src = imageURL;
+            });
+        }
+
+        function dataURItoBlob(dataURI) {
+            const byteString = atob(dataURI.split(',')[1]);
+            const mimeString = dataURI.split(',')[0].split(':')[1].split(';')[0];
+            const ab = new ArrayBuffer(byteString.length);
+            const ia = new Uint8Array(ab);
+            for (let i = 0; i < byteString.length; i++) {
+                ia[i] = byteString.charCodeAt(i);
+            }
+            return new Blob([ab], { type: mimeString });
+        }
+
+        document.getElementById('uploadForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const form = e.target;
+            const formData = new FormData(form);
+
+            const fileInput = document.getElementById('imageInput');
+            if (fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    document.getElementById('originalPreview').src = reader.result;
+                };
+                reader.readAsDataURL(fileInput.files[0]);
+            }
+
+            fetch(form.action, {
+                method: form.method,
+                body: formData
+            })
+            .then(response => response.blob())
+            .then(blob => {
+                const imageURL = URL.createObjectURL(blob);
+                document.getElementById('convertedPreview').src = imageURL;
+            });
+        });
+    </script>
+</body>
+</html>
